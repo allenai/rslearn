@@ -11,6 +11,8 @@ rslearn helps with:
 
 Full documentation is available at **https://allenai.github.io/rslearn/**.
 
+[![Codecov coverage](https://codecov.io/gh/allenai/rslearn/branch/master/graph/badge.svg)](https://app.codecov.io/gh/allenai/rslearn)
+
 
 Quickstart
 ----------
