@@ -264,7 +264,8 @@ def test_per_pixel_regression_training(
     RslearnLightningCLI(
         model_class=RslearnLightningModule,
         datamodule_class=RslearnDataModule,
-        args=["fit", "--config", str(tmp_fname)],
+        # Training this model on MPS aborts in a Metal convolution kernel.
+        args=["fit", "--config", str(tmp_fname), "--trainer.accelerator=cpu"],
         subclass_mode_model=True,
         subclass_mode_data=True,
         save_config_kwargs={"overwrite": True},
