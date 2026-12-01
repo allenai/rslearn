@@ -7,6 +7,7 @@ import os
 import shutil
 import sys
 import tempfile
+from typing import Any
 
 import fsspec
 import jsonargparse
@@ -20,6 +21,7 @@ from lightning.pytorch.cli import (
     SaveConfigCallback,
 )
 from lightning.pytorch.loggers import MLFlowLogger
+from lightning.pytorch.strategies import DDPStrategy
 from lightning.pytorch.utilities import rank_zero_only
 from upath import UPath
 
@@ -224,11 +226,6 @@ class RslearnLightningCLI(LightningCLI):
                 # Disable the sampler replacement, since the rslearn data module will set the
                 # sampler as needed.
                 "trainer.use_distributed_sampler": False,
-                # Default to DDP with find_unused_parameters, since it works in most settings.
-                "trainer.strategy": {
-                    "class_path": "lightning.pytorch.strategies.DDPStrategy",
-                    "init_args": {"find_unused_parameters": True},
-                },
             }
         )
 
@@ -530,6 +527,21 @@ class RslearnLightningCLI(LightningCLI):
 
         if c.management_dir:
             self.enable_project_management(c.management_dir)
+
+    def instantiate_trainer(self, **kwargs: Any) -> Trainer:
+        """Instantiate the trainer, enabling find_unused_parameters for DDP.
+
+        The strategy is left to Lightning (default "auto") rather than defaulting to
+        DDPStrategy in the parser, since DDP is incompatible with the MPS accelerator.
+        When Lightning does select DDP, we default find_unused_parameters to True
+        since it works in most settings; an explicitly configured value is kept.
+        """
+        trainer = super().instantiate_trainer(**kwargs)
+        if isinstance(trainer.strategy, DDPStrategy):
+            # DDPStrategy only reads these kwargs when wrapping the model at the start
+            # of fit, so it is safe to update them after the trainer is created.
+            trainer.strategy._ddp_kwargs.setdefault("find_unused_parameters", True)
+        return trainer
 
 
 def model_handler() -> None:
