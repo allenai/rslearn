@@ -132,9 +132,11 @@ class RegressionTask(BasicTask):
         for feat in data:
             if feat.properties is None or self.filters is None:
                 continue
-            for property_name, property_value in self.filters:
-                if feat.properties.get(property_name) != property_value:
-                    continue
+            if any(
+                feat.properties.get(property_name) != property_value
+                for property_name, property_value in self.filters
+            ):
+                continue
             if self.property_name not in feat.properties:
                 continue
             value = float(feat.properties[self.property_name]) * self.scale_factor

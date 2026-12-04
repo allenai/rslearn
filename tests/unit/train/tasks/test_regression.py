@@ -1,6 +1,7 @@
 from typing import Literal
 
 import pytest
+import shapely
 import torch
 
 from rslearn.const import WGS84_PROJECTION
@@ -8,6 +9,7 @@ from rslearn.models.component import FeatureVector
 from rslearn.train.model_context import ModelContext, SampleMetadata
 from rslearn.train.tasks.regression import RegressionHead, RegressionTask
 from rslearn.utils.feature import Feature
+from rslearn.utils.geometry import STGeometry
 
 
 def test_process_output() -> None:
@@ -195,3 +197,15 @@ def test_regression_head_loss_modes(
         targets=targets,
     )
     assert output.loss_dict["regress"] == pytest.approx(expected)
+
+
+def test_filters(empty_sample_metadata: SampleMetadata) -> None:
+    """Features that do not match the filters are skipped."""
+    geometry = STGeometry(WGS84_PROJECTION, shapely.Point(0, 0), None)
+    features = [
+        Feature(geometry, {"value": 1, "source": "other"}),
+        Feature(geometry, {"value": 2, "source": "keep"}),
+    ]
+    task = RegressionTask(property_name="value", filters=[("source", "keep")])
+    _, target = task.process_inputs({"targets": features}, empty_sample_metadata)
+    assert target["value"] == pytest.approx(2)
