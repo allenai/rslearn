@@ -1,8 +1,12 @@
 import pytest
+import shapely
 import torch
 
+from rslearn.const import WGS84_PROJECTION
 from rslearn.train.model_context import SampleMetadata
 from rslearn.train.tasks.classification import ClassificationTask
+from rslearn.utils.feature import Feature
+from rslearn.utils.geometry import STGeometry
 
 
 def test_positive_class_threshold(empty_sample_metadata: SampleMetadata) -> None:
@@ -278,3 +282,17 @@ def test_prauc_perfect() -> None:
     metrics.update(preds, targets)
     results = metrics.compute()
     assert results["prauc"] == pytest.approx(1.0)
+
+
+def test_filters(empty_sample_metadata: SampleMetadata) -> None:
+    """Features that do not match the filters are skipped."""
+    geometry = STGeometry(WGS84_PROJECTION, shapely.Point(0, 0), None)
+    features = [
+        Feature(geometry, {"cls": "a", "source": "other"}),
+        Feature(geometry, {"cls": "b", "source": "keep"}),
+    ]
+    task = ClassificationTask(
+        property_name="cls", classes=["a", "b"], filters=[("source", "keep")]
+    )
+    _, target = task.process_inputs({"targets": features}, empty_sample_metadata)
+    assert target["class"] == 1

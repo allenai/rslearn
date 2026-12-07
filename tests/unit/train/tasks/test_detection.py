@@ -1,6 +1,11 @@
+import shapely
 import torch
 
-from rslearn.train.tasks.detection import F1Metric
+from rslearn.const import WGS84_PROJECTION
+from rslearn.train.model_context import SampleMetadata
+from rslearn.train.tasks.detection import DetectionTask, F1Metric
+from rslearn.utils.feature import Feature
+from rslearn.utils.geometry import STGeometry
 
 EPSILON = 1e-4
 
@@ -75,3 +80,33 @@ def test_f1_metric() -> None:
     metric.update([pred_dict], [gt_dict])
     f1 = metric.compute()
     assert abs(f1 - 0) < EPSILON
+
+
+def test_filters() -> None:
+    """Features that do not match the filters are skipped."""
+    metadata = SampleMetadata(
+        window_group="",
+        window_name="",
+        window_bounds=(0, 0, 10, 10),
+        crop_bounds=(0, 0, 10, 10),
+        crop_idx=0,
+        num_crops_in_window=1,
+        time_range=None,
+        projection=WGS84_PROJECTION,
+        dataset_source=None,
+    )
+    features = [
+        Feature(
+            STGeometry(WGS84_PROJECTION, shapely.box(1, 1, 3, 3), None),
+            {"cls": "a", "source": "other"},
+        ),
+        Feature(
+            STGeometry(WGS84_PROJECTION, shapely.box(5, 5, 7, 7), None),
+            {"cls": "a", "source": "keep"},
+        ),
+    ]
+    task = DetectionTask(
+        property_name="cls", classes=["a"], filters=[("source", "keep")]
+    )
+    _, target = task.process_inputs({"targets": features}, metadata)
+    assert target["boxes"].tolist() == [[5, 5, 7, 7]]
