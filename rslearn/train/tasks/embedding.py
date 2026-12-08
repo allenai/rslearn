@@ -57,7 +57,8 @@ class EmbeddingTask(Task):
             )
 
         # Just convert the raw output to numpy array that can be saved to GeoTIFF.
-        return raw_output.cpu().numpy()
+        # Upcast first: numpy has no bfloat16, which encoders produce under autocast.
+        return raw_output.float().cpu().numpy()
 
     def visualize(
         self,
