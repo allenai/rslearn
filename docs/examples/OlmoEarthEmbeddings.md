@@ -20,13 +20,11 @@ We proceed in three steps:
 ## Installation
 
 The model is loaded through `olmoearth_pretrain_minimal`. The configuration compiles
-the encoder with `torch.compile`, which needs a version of `olmoearth_pretrain_minimal`
-that includes the fix for rotary position encodings being skipped under compilation
-([olmoearth_pretrain_minimal#45](https://github.com/allenai/olmoearth_pretrain_minimal/pull/45)).
-Until a release after 0.1.5 includes it, install it from GitHub:
+the encoder with `torch.compile`, which needs version 0.1.6 or later. Earlier versions
+skip rotary position encodings under compilation:
 
 ```
-pip install "git+https://github.com/allenai/olmoearth_pretrain_minimal@8d5aa7c8c32f854ae8d7afa1b807614b8a1a4ab0"
+pip install "olmoearth-pretrain-minimal>=0.1.6"
 ```
 
 With an older version, set `compile_model: false` and the Searchlight `compile: false`
