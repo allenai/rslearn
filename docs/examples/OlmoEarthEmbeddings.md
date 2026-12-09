@@ -6,9 +6,10 @@ to the OlmoEarth encoder. For an introduction to rslearn, see
 [the main README](https://github.com/allenai/rslearn/blob/master/README.md) and [CoreConcepts](../CoreConcepts.md).
 
 The configuration below follows the recipe used to compute the OlmoEarth v1.3 annual
-embeddings: the `OlmoEarth-v1_3-Base` model, its 128-dimensional distilled embedding,
-one embedding per 10 m pixel, twelve 30-day mosaics per year from Sentinel-2,
-Sentinel-1, and Landsat 8/9, and Searchlight inference.
+embeddings. It applies the `OlmoEarth-v1_3-Base` model on twelve 30-day mosaics for
+each of three modalities: Sentinel-2, Sentinel-1, and Landsat 8/9. It uses Searchlight
+inference (neighborhood attention on larger tiles than seen during pre-training), and
+the output is a 128-dimensional embedding per 10 m pixel.
 
 We proceed in three steps:
 
@@ -17,25 +18,12 @@ We proceed in three steps:
 2. [Materialize](#materialize-satellite-images): download, re-project, and crop satellite images to align with the windows.
 3. [Compute embeddings](#compute-and-save-embeddings): initialize the OlmoEarth pre-trained model and compute and save embeddings.
 
-## Installation
-
-The model is loaded through `olmoearth_pretrain_minimal`. The configuration compiles
-the encoder with `torch.compile`, which needs version 0.1.6 or later. Earlier versions
-skip rotary position encodings under compilation:
-
-```
-pip install "olmoearth-pretrain-minimal>=0.1.6"
-```
-
-With an older version, set `compile_model: false` and the Searchlight `compile: false`
-in the model configuration below. Inference is slower without compilation.
-
 ## Create Windows
 
 First, create a new folder to contain the rslearn dataset (e.g. `./dataset`), and copy
 this dataset configuration file to `./dataset/config.json`. It obtains Sentinel-2,
 Sentinel-1, and Landsat 8/9 satellite images as twelve 30-day mosaics, identical in
-format to those used for the v1.3 annual embeddings:
+format to those used for pre-training:
 
 ```
 {
@@ -46,17 +34,14 @@ format to those used for the v1.3 annual embeddings:
           "dtype": "uint16"
       }],
       "data_source": {
-        "class_path": "rslearn.data_sources.gcp_landsat.Landsat",
+        "class_path": "rslearn.data_sources.aws_landsat.LandsatOliTirs",
         "init_args": {
-          "index_cache_dir": "cache/gcp_landsat",
-          "sensor_ids": ["OLI_TIRS"],
-          "processing_levels": ["L1TP"],
+          "metadata_cache_dir": "cache/landsat",
           "sort_by": "cloud_cover"
         },
         "ingest": false,
         "query_config": {
           "max_matches": 12,
-          "min_matches": 1,
           "period_duration": "30d",
           "space_mode": "MOSAIC"
         }
@@ -79,7 +64,6 @@ format to those used for the v1.3 annual embeddings:
         "ingest": false,
         "query_config": {
           "max_matches": 12,
-          "min_matches": 1,
           "period_duration": "30d",
           "space_mode": "MOSAIC"
         }
@@ -100,7 +84,6 @@ format to those used for the v1.3 annual embeddings:
         "ingest": false,
         "query_config": {
           "max_matches": 12,
-          "min_matches": 1,
           "period_duration": "30d",
           "space_mode": "MOSAIC"
         }
@@ -110,9 +93,6 @@ format to those used for the v1.3 annual embeddings:
   }
 }
 ```
-
-Sentinel-1 comes from the Planetary Computer `sentinel-1-rtc` collection, which
-delivers linear intensities; the model configuration below converts them to decibels.
 
 Now, create a window corresponding to the spatiotemporal box of interest. We use a
 10 m/pixel resolution and UTM projection since that matches what was used for
@@ -136,16 +116,11 @@ One mosaic per 30-day period matches pre-training and is recommended, but you co
 obtaining images more frequently by shortening the period in both configurations.
 
 If the box exceeds 10 km x 10 km, we recommend passing `--grid_size` to create multiple
-windows that are each limited to 1024x1024 (the annual embeddings use 2048x2048):
+windows that are each limited to 1024x1024:
 
 ```
 rslearn dataset add_windows --root $DATASET_PATH --group default --name default --utm --resolution 10 --src_crs EPSG:4326 --box=-122.6,47.4,-122.1,47.9 --start 2024-01-01T00:00:00+00:00 --end 2025-01-01T00:00:00+00:00 --grid_size 1024
 ```
-
-The annual embeddings also give each 2048x2048 window 48 pixels of extra imagery on
-every side. The model sees this margin but its output there is discarded, so pixels at
-a window edge get context from both sides. To do the same, enlarge each window by 48
-pixels (480 m) on every side and crop that margin from the output embeddings.
 
 ## Materialize Satellite Images
 
@@ -156,12 +131,14 @@ rslearn dataset prepare --root $DATASET_PATH --workers 32 --retry-max-attempts 5
 rslearn dataset materialize --root $DATASET_PATH --workers 32 --no-use-initial-job --retry-max-attempts 5 --retry-backoff-seconds 5
 ```
 
-The Landsat data source reads Google's requester-pays `gs://gee-public-data-landsat`
-bucket and uses BigQuery for scene discovery, so it needs GCP credentials: set
-`GOOGLE_APPLICATION_CREDENTIALS` to a service account key file and `GS_USER_PROJECT`
-to the GCP project to bill. Sentinel-1 and Landsat are best-effort inputs: the model
+The Landsat data source reads the
+[`usgs-landsat` requester pays bucket](https://registry.opendata.aws/usgs-landsat/), so
+it needs AWS credentials: set the `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`
+environment variables. Sentinel-1 and Landsat are best-effort inputs: the model
 configuration marks them optional, so windows without them still get embeddings. To
-skip Landsat, add `--enabled-layers sentinel2_l2a,sentinel1` to both commands.
+skip Landsat, add `--enabled-layers sentinel2_l2a,sentinel1` to both commands. For
+most tasks we find that OlmoEarth produces high-quality embeddings from Sentinel-2 and
+Sentinel-1 alone.
 
 If you used a single window, then the first Sentinel-2 L2A GeoTIFF should appear here:
 
@@ -208,9 +185,9 @@ model:
               forward_kwargs:
                 # One embedding per 10 m pixel.
                 location_query_patch_size: 1
-                # Searchlight runs each crop in one forward pass and gives every
-                # pixel its own attention neighborhood, so there are no seams
-                # between token patches.
+                # Searchlight enables neighborhood attention when computing
+                # embeddings. Combined with larger input crops that overlap by more
+                # than the neighborhood size, it eliminates seams between crops.
                 searchlight:
                   class_path: olmoearth_pretrain_minimal.olmoearth_pretrain_v1.nn.searchlight.SearchlightSettings
                   init_args:
@@ -248,6 +225,7 @@ data:
         load_all_layers: true
         load_all_item_groups: true
         required: false
+      # Comment out this input to skip Landsat.
       landsat:
         data_type: "raster"
         layers: ["landsat"]
@@ -262,7 +240,6 @@ data:
       # The EmbeddingTask is a dummy task setup so that the output feature map
       # can be written to the rslearn dataset during `model predict`.
       class_path: rslearn.train.tasks.embedding.EmbeddingTask
-    # Searchlight processes one crop per forward pass.
     batch_size: 1
     num_workers: 16
     default_config:

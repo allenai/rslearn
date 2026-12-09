@@ -4288,7 +4288,7 @@ wheels = [
 
 [[package]]
 name = "olmoearth-pretrain-minimal"
-version = "0.1.3"
+version = "0.1.6"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "einops" },
@@ -4298,9 +4298,9 @@ dependencies = [
     { name = "torch" },
     { name = "universal-pathlib" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ca/23/4d19e1571f28323004d51a4e9152f79f7028d1d32e85fc57c8438abe73b5/olmoearth_pretrain_minimal-0.1.3.tar.gz", hash = "sha256:cbdf33b5c60afe2bbbc619645ea03f726b8bf5584a36b52e80db29f07e5c1803", size = 110260, upload-time = "2026-10-14T21:25:03.715Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/d1/cf/a67bb05e35296f8a85ea0caf9b9bac8a9ea6eeff63cf0e6c378625b6f72e/olmoearth_pretrain_minimal-0.1.6.tar.gz", hash = "sha256:18dd9a4991c431078bfb1eff206268ff572c0c1c71818d3cf95b9ecca74fb9c4", size = 117125, upload-time = "2026-12-09T16:52:23.458Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/1a/43/26d68c01f32fe443984571de33069ac2288094b6e5224abf9bc9e2da33f7/olmoearth_pretrain_minimal-0.1.3-py3-none-any.whl", hash = "sha256:c5bb3ebede56dfdf30845afa531c407082d01217e2e1dcfa8a36b208ce9e7691", size = 103769, upload-time = "2026-10-14T21:25:02.397Z" },
+    { url = "https://files.pythonhosted.org/packages/de/b4/b2942cfaf774929ccf1fa190a2d5bce7602b3f2b947cd8df6df85c335aca/olmoearth_pretrain_minimal-0.1.6-py3-none-any.whl", hash = "sha256:63a58b5f358df3a58c8a6c4bc957177125f1b416af060231cf02aecbd0e288fc", size = 107689, upload-time = "2026-12-09T16:52:22.335Z" },
 ]
 
 [[package]]
@@ -6782,7 +6782,7 @@ requires-dist = [
     { name = "netcdf4", marker = "extra == 'extra'", specifier = ">=1.7.2" },
     { name = "numcodecs", marker = "extra == 'extra'", specifier = ">=0.16" },
     { name = "numpy", specifier = ">=1.24.1" },
-    { name = "olmoearth-pretrain-minimal", marker = "extra == 'extra'", specifier = ">=0.1.3" },
+    { name = "olmoearth-pretrain-minimal", marker = "extra == 'extra'", specifier = ">=0.1.6" },
     { name = "omnicloudmask", marker = "extra == 'extra'", specifier = ">=1.8.0" },
     { name = "osmium", marker = "extra == 'extra'", specifier = ">=4.0.2" },
     { name = "pillow", specifier = ">=11.3" },
