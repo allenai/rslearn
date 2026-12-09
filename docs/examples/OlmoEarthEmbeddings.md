@@ -122,6 +122,11 @@ windows that are each limited to 1024x1024:
 rslearn dataset add_windows --root $DATASET_PATH --group default --name default --utm --resolution 10 --src_crs EPSG:4326 --box=-122.6,47.4,-122.1,47.9 --start 2024-01-01T00:00:00+00:00 --end 2025-01-01T00:00:00+00:00 --grid_size 1024
 ```
 
+Pixels at the edge of a window see context from only one side. The v1.3 annual
+embeddings ran each window with a 48-pixel margin on every side and kept only the
+central area, and we recommend the same: draw the box 480 m larger than your area of
+interest on each side, and ignore the outer 48 pixels of the output.
+
 ## Materialize Satellite Images
 
 Now, we can use rslearn to materialize the satellite images for the window(s):
