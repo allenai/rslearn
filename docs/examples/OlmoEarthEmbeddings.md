@@ -135,11 +135,11 @@ satellite image, narrow the time range to the minute around that image's timesta
 One mosaic per 30-day period matches pre-training and is recommended, but you could try
 obtaining images more frequently by shortening the period in both configurations.
 
-If the box is large, pass `--grid_size` to split it into multiple windows. The annual
-embeddings use 2048x2048 windows:
+If the box exceeds 10 km x 10 km, we recommend passing `--grid_size` to create multiple
+windows that are each limited to 1024x1024 (the annual embeddings use 2048x2048):
 
 ```
-rslearn dataset add_windows --root $DATASET_PATH --group default --name default --utm --resolution 10 --src_crs EPSG:4326 --box=-122.6,47.4,-122.1,47.9 --start 2024-01-01T00:00:00+00:00 --end 2025-01-01T00:00:00+00:00 --grid_size 2048
+rslearn dataset add_windows --root $DATASET_PATH --group default --name default --utm --resolution 10 --src_crs EPSG:4326 --box=-122.6,47.4,-122.1,47.9 --start 2024-01-01T00:00:00+00:00 --end 2025-01-01T00:00:00+00:00 --grid_size 1024
 ```
 
 The annual embeddings also give each 2048x2048 window 48 pixels of extra imagery on
