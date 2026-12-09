@@ -840,7 +840,8 @@ class OlmoEarth(FeatureExtractor):
                 ]
             # Location tokens are [B, n_h, n_w, D].
             features = rearrange(location_tokens, "b h w d -> b d h w")
-            return FeatureMaps([features])
+            # Autocast can leave the output in bfloat16; return float32.
+            return FeatureMaps([features.float()])
 
         # Apply temporal/modality pooling so we just have one feature per patch.
         features = []
@@ -868,7 +869,7 @@ class OlmoEarth(FeatureExtractor):
                 features.append(pooled)
             # Pool over the modalities, so we get one BCHW feature map.
             pooled = torch.stack(features, dim=0).mean(dim=0)
-            return FeatureMaps([pooled])
+            return FeatureMaps([pooled.float()])
         else:
             masks = []
             for modality in present_modalities:
@@ -888,7 +889,7 @@ class OlmoEarth(FeatureExtractor):
                 masks.append(rearrange(modality_valid, "b h w t s -> b h w (t s)"))
             tokens = torch.cat(features, dim=-1)
             mask = torch.cat(masks, dim=-1)
-            return TokenFeatureMaps([tokens], masks=[mask])
+            return TokenFeatureMaps([tokens.float()], masks=[mask])
 
     def get_backbone_channels(self) -> list:
         """Returns the output channels of this model when used as a backbone.

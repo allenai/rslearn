@@ -66,6 +66,8 @@ def test_forward() -> None:
     features = feature_map.feature_maps[0]
     # Feature shape should correspond to using patch_size=4.
     assert features.shape == (1, 128, 1, 1)
+    # The default bfloat16 autocast must not leak into the output.
+    assert features.dtype == torch.float32
 
     # Backbone channels should match patch size and depth.
     assert model.get_backbone_channels() == [(4, 128)]
@@ -1232,6 +1234,17 @@ def test_location_tokens_are_transposed_to_feature_map() -> None:
 
     assert features.shape == (1, 16, 2, 2)
     torch.testing.assert_close(features, tokens.permute(0, 3, 1, 2))
+
+
+def test_bfloat16_location_tokens_are_returned_as_float32() -> None:
+    """Location tokens produced in bfloat16 under autocast come out as float32."""
+    tokens = torch.ones(1, 2, 2, 16, dtype=torch.bfloat16)
+
+    features = _location_token_model(_stub_output(tokens))(
+        _location_token_context()
+    ).feature_maps[0]
+
+    assert features.dtype == torch.float32
 
 
 def test_projected_location_token_dim_selects_and_truncates_student() -> None:
