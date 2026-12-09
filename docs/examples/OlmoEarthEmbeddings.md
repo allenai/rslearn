@@ -128,8 +128,12 @@ Above, the `--box` argument is in the form `lon1,lat1,lon2,lat2`.
 The annual embeddings use a one-year time range starting on January 1, which is also
 the maximum time range used during pre-training. The dataset configuration creates one
 image mosaic per 30-day period, up to twelve, which the model configuration below
-expects (`period_duration` and `max_matches` must agree between the two). For features
-that change more quickly, it may make sense to use a shorter time range.
+expects (`period_duration` and `max_matches` must agree between the two). Where
+possible, we recommend a one-year time range. For features that change more quickly, it
+may make sense to use a shorter time range. To compute embeddings on a specific
+satellite image, narrow the time range to the minute around that image's timestamp.
+One mosaic per 30-day period matches pre-training and is recommended, but you could try
+obtaining images more frequently by shortening the period in both configurations.
 
 If the box is large, pass `--grid_size` to split it into multiple windows. The annual
 embeddings use 2048x2048 windows:
