@@ -14,10 +14,12 @@ jobs:
     steps:
       - uses: 'actions/checkout@v5'
       - uses: 'astral-sh/setup-uv@v6'
+        with:
+          python-version: '3.12'
       - name: 'validate release tag matches pyproject version'
         run: |
           RELEASE_VERSION=${GITHUB_REF#refs/tags/v}
-          TOML_VERSION=$(uv run python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+          TOML_VERSION=$(uv run --no-project python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
           if [ "$RELEASE_VERSION" != "$TOML_VERSION" ]; then
             echo "Error: Release version ($RELEASE_VERSION) does not match pyproject.toml version ($TOML_VERSION)"
             exit 1
