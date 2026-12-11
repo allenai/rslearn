@@ -301,13 +301,14 @@ dataset configuration file:
 }
 ```
 
-Finally, we can run the `model predict` command. Reduce the crop size if it runs out of
-GPU memory.
+Finally, we can run the `model predict` command.
 
 ```
 rslearn model predict --config model.yaml
-# If it runs out of GPU memory, reduce the crop size:
-rslearn model predict --config model.yaml --data.init_args.default_config.crop_size=128
+# If it runs out of GPU memory, reduce the crop size, e.g. to 256 or 128. We recommend
+# using the largest crop size that fits in GPU memory to minimize overhead due to
+# overlap between crops.
+rslearn model predict --config model.yaml --data.init_args.default_config.crop_size=256
 ```
 
 You can visualize the output embeddings in qgis:
