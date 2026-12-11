@@ -248,9 +248,9 @@ data:
     batch_size: 1
     num_workers: 16
     default_config:
-      # Sliding-window inference crop size. 480 fits an 80 GB H100; use 384 on
-      # a 40 GB A100.
-      crop_size: 480
+      # Sliding-window inference crop size. You may need to reduce this depending on
+      # the available GPU memory.
+      crop_size: 384
       transforms:
         # The model's normalization expects Sentinel-1 in decibels.
         - class_path: rslearn.train.transforms.sentinel1.Sentinel1ToDecibels
@@ -301,10 +301,14 @@ dataset configuration file:
 }
 ```
 
-Finally, we can run the `model predict` command:
+Finally, we can run the `model predict` command.
 
 ```
 rslearn model predict --config model.yaml
+# If it runs out of GPU memory, reduce the crop size, e.g. to 256 or 128. We recommend
+# using the largest crop size that fits in GPU memory to minimize overhead due to
+# overlap between crops.
+rslearn model predict --config model.yaml --data.init_args.default_config.crop_size=256
 ```
 
 You can visualize the output embeddings in qgis:
