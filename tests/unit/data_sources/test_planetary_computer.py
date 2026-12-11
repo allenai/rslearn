@@ -1,12 +1,13 @@
 from datetime import datetime
 from typing import cast
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import numpy as np
 import pytest
 
 from rslearn.config import BandSetConfig, DType, LayerConfig, LayerType
 from rslearn.data_sources import DataSourceContext
+from rslearn.data_sources import planetary_computer as pc_module
 from rslearn.data_sources.planetary_computer import (
     CopDemGlo30,
     Hls2L30,
@@ -188,6 +189,65 @@ def test_sentinel2_get_read_callback_skips_scl_harmonization() -> None:
         callback = data_source.get_read_callback(item=item, asset_key="SCL")
 
     assert callback is None
+
+
+PRODUCT_XML = (
+    b"<root><Product_Image_Characteristics><BOA_ADD_OFFSET_VALUES_LIST>"
+    b'<BOA_ADD_OFFSET band_id="0">-1000</BOA_ADD_OFFSET>'
+    b"</BOA_ADD_OFFSET_VALUES_LIST></Product_Image_Characteristics></root>"
+)
+
+
+def _s2_item(name: str) -> SourceItem:
+    item = MagicMock(spec=SourceItem)
+    item.name = name
+    item.asset_urls = {
+        "product-metadata": f"https://example.blob.core.windows.net/c/{name}.xml"
+    }
+    return cast(SourceItem, item)
+
+
+def test_sentinel2_product_xml_fetched_once_per_item() -> None:
+    """Harmonizing many assets of one item must download its product XML once."""
+    pc_module._fetch_signed_url_content.cache_clear()
+    data_source = Sentinel2(harmonize=True)
+    item_a, item_b = _s2_item("A"), _s2_item("B")
+
+    response = MagicMock(content=PRODUCT_XML)
+    with (
+        patch.object(pc_module.planetary_computer, "sign", side_effect=lambda u: u),
+        patch.object(pc_module.requests, "get", return_value=response) as get,
+    ):
+        for _ in range(3):
+            for asset_key in ["B02", "B03", "B04", "B08"]:
+                for item in [item_a, item_b]:
+                    callback = data_source.get_read_callback(item, asset_key)
+                    assert callback is not None
+                    out = callback(np.array([[[1500]]], dtype=np.uint16))
+                    assert out.tolist() == [[[500]]]
+
+    assert get.call_count == 2
+    pc_module._fetch_signed_url_content.cache_clear()
+
+
+def test_sentinel2_product_xml_failure_is_not_cached() -> None:
+    pc_module._fetch_signed_url_content.cache_clear()
+    data_source = Sentinel2(harmonize=True)
+    item = _s2_item("A")
+
+    failing = MagicMock()
+    failing.raise_for_status.side_effect = RuntimeError("HTTP 503")
+    ok = MagicMock(content=PRODUCT_XML)
+    with (
+        patch.object(pc_module.planetary_computer, "sign", side_effect=lambda u: u),
+        patch.object(pc_module.requests, "get", side_effect=[failing, ok]) as get,
+    ):
+        with pytest.raises(RuntimeError):
+            data_source.get_read_callback(item, "B02")
+        assert data_source.get_read_callback(item, "B02") is not None
+
+    assert get.call_count == 2
+    pc_module._fetch_signed_url_content.cache_clear()
 
 
 def test_hls2_s30_defaults_to_reflectance_bands() -> None:
