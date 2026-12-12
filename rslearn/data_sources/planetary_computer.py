@@ -6,6 +6,7 @@ import warnings
 import xml.etree.ElementTree as ET
 from collections.abc import Callable
 from datetime import datetime, timedelta
+from functools import lru_cache
 from typing import Any
 
 import numpy as np
@@ -37,6 +38,26 @@ logger = get_logger(__name__)
 
 # Max limit accepted by Planetary Computer API.
 PLANETARY_COMPUTER_LIMIT = 1000
+
+
+@lru_cache(maxsize=256)
+def _fetch_signed_url_content(url: str, timeout: float) -> bytes:
+    """Download a small Planetary Computer asset, caching it per unsigned URL.
+
+    Used for the Sentinel-2 product metadata XML, which harmonization needs for every
+    asset of every item in every window. The XML for a product never changes, so it
+    is fetched once per process instead of once per read. Failures are not cached.
+
+    Args:
+        url: the unsigned asset URL (the cache key; it is signed on each fetch).
+        timeout: the request timeout in seconds.
+
+    Returns:
+        the response body.
+    """
+    response = requests.get(planetary_computer.sign(url), timeout=timeout)
+    response.raise_for_status()
+    return response.content
 
 
 class PlanetaryComputerStacClient(StacClient):
@@ -370,10 +391,10 @@ class Sentinel2(PlanetaryComputer):
         )
 
     def _get_product_xml(self, item: SourceItem) -> ET.Element:
-        asset_url = planetary_computer.sign(item.asset_urls["product-metadata"])
-        response = requests.get(asset_url, timeout=self.timeout.total_seconds())
-        response.raise_for_status()
-        return ET.fromstring(response.content)
+        content = _fetch_signed_url_content(
+            item.asset_urls["product-metadata"], self.timeout.total_seconds()
+        )
+        return ET.fromstring(content)
 
     def _should_harmonize_asset(self, asset_key: str) -> bool:
         """Return whether harmonization should be applied for this Sentinel-2 asset."""
